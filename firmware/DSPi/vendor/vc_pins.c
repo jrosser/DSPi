@@ -24,6 +24,7 @@
 #include "hardware/gpio.h"
 #if PICO_RP2350
 #include "hardware/structs/sysinfo.h"
+#include "hardware/psram.h"
 #endif
 
 // Platform defaults for each pin output, in output_pins[] order (same values
@@ -46,6 +47,7 @@ bool is_valid_gpio_pin(uint8_t pin) {
 #else
     if (pin >= 23 && pin <= 25) return false;   // Power/LED
 #if PICO_RP2350
+    if (pin == (uint8_t)flash_devinfo_get_cs_gpio(1)) return false; // PSRAM CS
     return pin <= ((sysinfo_hw->package_sel == 0) ? 47 : 29);
 #else
     return pin <= 28;

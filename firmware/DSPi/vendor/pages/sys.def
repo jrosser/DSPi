@@ -13,7 +13,7 @@ VC_CMD(0x14, LAST_RESULT, sys_last_result_get, VC_NONE,
        NONE, 8, 0, 0, 0, 0, "Result of the last request on this transport")
 
 VC_CMD(0x20, PLATFORM, sys_platform_get, VC_NONE,
-       NONE, 7, 0, 0, 0, 0, "Platform ID, packed version, output count, then minor, patch and beta numbers")
+       NONE, 9, 0, 0, 0, 0, "Platform ID, packed version, output count, then minor, patch and beta numbers, psram size, psram cs pin")
 VC_CMD(0x21, SERIAL, sys_serial_get, VC_NONE,
        NONE, 16, 0, 0, 0, 0, "USB serial number string")
 VC_CMD(0x22, BUILD_INFO, sys_build_info_get, VC_NONE,
