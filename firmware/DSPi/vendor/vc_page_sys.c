@@ -20,6 +20,9 @@
 #include "hardware/clocks.h"
 #include "hardware/vreg.h"
 #include "hardware/adc.h"
+#if PICO_RP2350
+#include "hardware/structs/sysinfo.h"
+#endif
 
 // Convert vreg voltage enum to millivolts
 static uint16_t vreg_voltage_to_mv(enum vreg_voltage voltage) {
@@ -84,8 +87,14 @@ static int16_t read_temperature_cdeg(void) {
     const float conversion_factor = 3.3f / 4095.0f;
 
     // Temperature sensor channel: auto-detects based on chip variant
-    // RP2040, RP2350A (QFN-60): channel 4
-    // RP2350B (QFN-80): channel 8
+    // RP2040, RP2350A (QFN-60, package_sel==1): channel 4
+    // RP2350B/C (QFN-80/WLCSP-80, package_sel==0): channel 8
+#if PICO_RP2350
+    uint adc_chan = (sysinfo_hw->package_sel == 0) ? 8 : 4;
+    adc_select_input(adc_chan);
+#else
+    adc_select_input(4);
+#endif
     adc_select_input(NUM_ADC_CHANNELS - 1);
     uint16_t adc_raw = adc_read();
     float voltage = adc_raw * conversion_factor;

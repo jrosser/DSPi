@@ -51,6 +51,9 @@
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
 #include "pico/time.h"
+#if PICO_RP2350
+#include "hardware/structs/sysinfo.h"
+#endif
 
 #include <math.h>
 #include <string.h>
@@ -93,8 +96,11 @@
 
 // ADC-capable pot pins: GPIO 26..28 = ADC channels 0..2 on both platforms.
 // GPIO 29 is the board's VSYS/3 monitor on Pico and Pico 2, so it is excluded.
+// On RP2350B (QFN-80), GPIO 40..43 = ADC channels 4..7.
 #define CS_ADC_PIN_FIRST      26
 #define CS_ADC_PIN_LAST       28
+#define CS_ADC_PIN_EXTRA_RP2350_FIRST 40
+#define CS_ADC_PIN_EXTRA_RP2350_LAST 43
 
 // Deferred SET handoff (vendor/vc_page_cs.c writes, main.c consumes)
 volatile bool    cs_set_binding_pending = false;
@@ -183,6 +189,23 @@ static inline bool cs_type_is_aux(uint8_t t) {
 // Both PWM types share the slice-conflict and slice-release rules.
 static inline bool cs_type_is_pwm(uint8_t t) {
     return t == CS_TYPE_LED_PWM || t == CS_TYPE_AUX_PWM;
+}
+
+static inline int cs_pin_to_adc_channel(uint8_t pin) {
+    if (pin >= CS_ADC_PIN_FIRST &&
+        pin <= CS_ADC_PIN_LAST)
+        return pin - CS_ADC_PIN_FIRST;
+#if PICO_RP2350
+    if (sysinfo_hw->package_sel == 0 &&
+        pin >= CS_ADC_PIN_EXTRA_RP2350_FIRST && 
+        pin <= CS_ADC_PIN_EXTRA_RP2350_LAST)
+        return (int)(pin - CS_ADC_PIN_EXTRA_RP2350_FIRST + 4);
+#endif
+    return -1;
+}
+
+static inline bool cs_is_adc_pin(uint8_t pin) {
+    return cs_pin_to_adc_channel(pin) >= 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1176,7 +1199,7 @@ static void cs_tick_pot(uint8_t slot) {
     // The ADC input mux is unguarded; safe only because every ADC user (this
     // tick, the temperature read in vendor/vc_page_sys.c) runs serialized in the
     // core0 main loop.  Do not move either to ISR/timer context.
-    adc_select_input(b->gpio[0] - CS_ADC_PIN_FIRST);
+    adc_select_input(cs_pin_to_adc_channel(b->gpio[0]));
     uint16_t raw = adc_read();
     // Truncate-toward-zero divide keeps the EMA directionally symmetric (an
     // arithmetic shift would creep on falling input but stall on rising).
@@ -1493,7 +1516,7 @@ static void cs_seed_runtime(uint8_t slot) {
             rt->enc_gap = 0xFFFF;
             break;
         case CS_TYPE_POT:
-            adc_select_input(b->gpio[0] - CS_ADC_PIN_FIRST);
+            adc_select_input(cs_pin_to_adc_channel(b->gpio[0]));
             rt->pot_filt = adc_read();
             rt->pot_settle = CS_POT_SEED_TICKS;
             break;
@@ -1628,8 +1651,7 @@ static bool cs_pin_held(uint8_t pin, uint8_t except_slot);
 // rule, the SDA/SCL role of a display, and the PWM slice the soft VCXO paces on.
 static uint8_t cs_pin_valid(uint8_t type, uint8_t role, uint8_t pin) {
     const CsTypeDesc *td = &s_caps.types[type];
-    if (td->pin_class == CS_PINCLASS_ADC &&
-        (pin < CS_ADC_PIN_FIRST || pin > CS_ADC_PIN_LAST))
+    if (td->pin_class == CS_PINCLASS_ADC && !cs_is_adc_pin(pin))
         return CS_STATUS_PIN_NOT_ADC;
 #ifdef DSPI_PLATFORM_PINS
     if (!dspi_platform_cs_pin_valid(type, pin)) return PIN_CONFIG_INVALID_PIN;
