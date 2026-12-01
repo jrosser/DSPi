@@ -209,7 +209,7 @@ void clock_diag_poll(void) {
     // Snapshot header (served by DIAG.CLOCK_DIAG).
     g_snapshot.version   = 2;
 #if PICO_RP2350
-    g_snapshot.platform  = PLATFORM_RP2350;
+    g_snapshot.platform  = (sysinfo_hw->package_sel == 0) ? PLATFORM_RP2350B : PLATFORM_RP2350;
 #else
     g_snapshot.platform  = PLATFORM_RP2040;
 #endif

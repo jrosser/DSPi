@@ -164,7 +164,7 @@ static VcResult sys_last_result_get(VcCtx *c) {
 static VcResult sys_platform_get(VcCtx *c) {
     c->out[0] = PLATFORM_RP2040;
 #if PICO_RP2350
-    c->out[0] = PLATFORM_RP2350;
+    c->out[0] = (sysinfo_hw->package_sel == 0) ? PLATFORM_RP2350B : PLATFORM_RP2350;;
 #endif
     c->out[1] = (uint8_t)(FW_VERSION_PACKED >> 8);
     c->out[2] = (uint8_t)(FW_VERSION_PACKED & 0xFF);
