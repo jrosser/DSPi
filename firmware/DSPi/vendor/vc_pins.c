@@ -22,11 +22,11 @@
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
+#if PICO_RP2350
+#include "hardware/structs/sysinfo.h"
+#endif
 #include "pico/audio_pwm_multi.h"   // audio_pwm_pin_pair_slice
 #include "pico/audio_spdif.h"       // AUDIO_SPDIF_PADLESS_PIO_PIN
-#ifdef DSPI_RADIO
-#include "wireless.h"   // wireless_present(): a plain Pico running the radio image gets the plain pin rules
-#endif
 
 // Platform defaults for each pin output, in output_pins[] order (same values
 // as the initializer in usb_audio.c). OUTPUT pin SETs map PIN_RESET_TO_DEFAULT through it.
@@ -53,9 +53,10 @@ bool is_valid_gpio_pin(uint8_t pin) {
 #else
     if (pin >= 23 && pin <= 25) return false;   // Power/LED
 #if PICO_RP2350 && defined(DSPI_RADIO)
-    return pin <= 28 || (pin == 29 && !wireless_present());   // GPIO 29 is the radio clock
+    if (pin == 29 && wireless_present()); // GPIO 29 is the radio clock
+    return pin <= ((sysinfo_hw->package_sel == 0) ? 47 : 29);
 #elif PICO_RP2350
-    return pin <= 29;
+    return pin <= ((sysinfo_hw->package_sel == 0) ? 47 : 29);
 #else
     return pin <= 28;
 #endif
